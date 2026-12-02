@@ -79,10 +79,6 @@ class VersionInfo:
         parts = tuple((0, int(part)) if part.isdigit() else (1, part) for part in self.prerelease.split('.'))
         return (self.major, self.minor, self.patch, 0, parts)
 
-    def compare(self, other: VersionInfo) -> int:
-        a, b = self._sort_key(), other._sort_key()
-        return (a > b) - (a < b)
-
     def __eq__(self, other: object) -> bool:
         if not isinstance(other, VersionInfo):
             return NotImplemented
