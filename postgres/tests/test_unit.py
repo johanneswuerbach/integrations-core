@@ -10,12 +10,12 @@ import mock
 import psycopg
 import pytest
 from pytest import fail
-from semver import VersionInfo
 
 from datadog_checks.postgres import PostgreSql, util
 from datadog_checks.postgres.schemas import PostgresSchemaCollector
 from datadog_checks.postgres.statements import PostgresStatementMetrics
 from datadog_checks.postgres.statements_v2 import PostgresStatementMetricsV2
+from datadog_checks.postgres.version_utils import VersionInfo
 
 pytestmark = pytest.mark.unit
 

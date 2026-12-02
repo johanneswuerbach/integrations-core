@@ -15,7 +15,6 @@ from unittest import mock
 import psycopg
 import pytest
 from psycopg.adapt import Transformer
-from semver import VersionInfo
 
 from datadog_checks.base.utils.db.query_metrics import ObfuscationResult, TextKind
 from datadog_checks.postgres import PostgreSql
@@ -32,6 +31,7 @@ from datadog_checks.postgres.statements_v2 import (
     PostgresStatementMetricsV2,
     classify_query_text,
 )
+from datadog_checks.postgres.version_utils import VersionInfo
 
 
 @pytest.mark.parametrize(

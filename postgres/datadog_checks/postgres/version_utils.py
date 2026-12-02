@@ -1,15 +1,77 @@
 # (C) Datadog, Inc. 2019-present
 # All rights reserved
 # Licensed under Simplified BSD License (see LICENSE)
-import re
+from __future__ import annotations
 
-from semver import VersionInfo
+import functools
+import re
+from dataclasses import dataclass
 
 from datadog_checks.base.log import get_check_logger
 
+SEMVER_PATTERN = re.compile(
+    r'^(?P<major>0|[1-9]\d*)\.(?P<minor>0|[1-9]\d*)\.(?P<patch>0|[1-9]\d*)'
+    r'(?:-(?P<prerelease>(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?'
+    r'(?:\+(?P<build>[0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$'
+)
 DEV_VERSION_PATTERN = re.compile(r'(\d+)([a-zA-Z]+)(\d+)')
 RDS_VERSION_PATTERN = re.compile(r'(\d+\.\d+)-rds\.(\d+)')
 VERSION_SPLIT_PATTERN = re.compile(r'[ _]')
+
+
+@functools.total_ordering
+@dataclass(frozen=True, eq=False)
+class VersionInfo:
+    major: int
+    minor: int = 0
+    patch: int = 0
+    prerelease: str | None = None
+    build: str | None = None
+
+    @classmethod
+    def parse(cls, version: str) -> VersionInfo:
+        match = SEMVER_PATTERN.match(version)
+        if not match:
+            raise ValueError(f'{version} is not valid SemVer string')
+        return cls(
+            int(match.group('major')),
+            int(match.group('minor')),
+            int(match.group('patch')),
+            match.group('prerelease'),
+            match.group('build'),
+        )
+
+    def _sort_key(self) -> tuple[int, int, int, int, tuple[tuple[int, int | str], ...]]:
+        if self.prerelease is None:
+            return (self.major, self.minor, self.patch, 1, ())
+        parts = tuple((0, int(part)) if part.isdigit() else (1, part) for part in self.prerelease.split('.'))
+        return (self.major, self.minor, self.patch, 0, parts)
+
+    def compare(self, other: VersionInfo) -> int:
+        a, b = self._sort_key(), other._sort_key()
+        return (a > b) - (a < b)
+
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, VersionInfo):
+            return NotImplemented
+        return self._sort_key() == other._sort_key()
+
+    def __lt__(self, other: object) -> bool:
+        if not isinstance(other, VersionInfo):
+            return NotImplemented
+        return self._sort_key() < other._sort_key()
+
+    def __hash__(self) -> int:
+        return hash(self._sort_key())
+
+    def __str__(self) -> str:
+        version = f'{self.major}.{self.minor}.{self.patch}'
+        if self.prerelease is not None:
+            version = f'{version}-{self.prerelease}'
+        if self.build is not None:
+            version = f'{version}+{self.build}'
+        return version
+
 
 V8_3 = VersionInfo.parse("8.3.0")
 V9 = VersionInfo.parse("9.0.0")

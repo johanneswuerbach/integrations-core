@@ -12,7 +12,6 @@ import psycopg
 import pytest
 from dateutil import parser
 from psycopg import ClientCursor
-from semver import VersionInfo
 
 from datadog_checks.base.utils.db.sql import compute_sql_signature
 from datadog_checks.base.utils.serialization import json
@@ -31,7 +30,7 @@ from datadog_checks.postgres.statements import (
     _row_key,
 )
 from datadog_checks.postgres.util import payload_pg_version
-from datadog_checks.postgres.version_utils import V12
+from datadog_checks.postgres.version_utils import V12, VersionInfo
 
 from .common import (
     DB_NAME,
