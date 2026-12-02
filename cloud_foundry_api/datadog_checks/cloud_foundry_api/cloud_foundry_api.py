@@ -3,12 +3,12 @@
 # Licensed under a 3-clause BSD style license (see LICENSE)
 import copy
 import json
+import re
 import time
 from typing import Any, Dict, Generator, Tuple  # noqa: F401
 from urllib.parse import urlparse
 
 from requests.exceptions import HTTPError, RequestException
-from semver import VersionInfo
 
 from datadog_checks.base import AgentCheck
 from datadog_checks.base.errors import CheckException, ConfigurationError
@@ -27,6 +27,44 @@ from .constants import (
     UAA_SERVICE_CHECK_NAME,
 )
 from .utils import date_to_ts, get_next_url, join_url
+
+SEMVER_PATTERN = re.compile(
+    r"""
+    ^
+    (?P<major>0|[1-9]\d*)                                # 14
+    \.
+    (?P<minor>0|[1-9]\d*)                                # 5
+    \.
+    (?P<patch>0|[1-9]\d*)                                # 3
+    (?:
+        -
+        (?P<prerelease>
+            (?:
+                0
+                | [1-9]\d*                               # 1, 42
+                | \d*[a-zA-Z-][0-9a-zA-Z-]*              # alpha, beta, 0a, x-y
+            )
+            (?:
+                \.
+                (?:
+                    0
+                    | [1-9]\d*                           # 1, 42
+                    | \d*[a-zA-Z-][0-9a-zA-Z-]*          # alpha, beta, 0a, x-y
+                )
+            )*
+        )
+    )?
+    (?:
+        \+
+        (?P<build>
+            [0-9a-zA-Z-]+                                # 001, exp, 20130313144700
+            (?:\.[0-9a-zA-Z-]+)*                         # .sha, .5114f85
+        )
+    )?
+    $
+    """,
+    re.VERBOSE,
+)
 
 
 class CloudFoundryApiCheck(AgentCheck):
@@ -94,7 +132,16 @@ class CloudFoundryApiCheck(AgentCheck):
             raise CheckException("Unable to collect API version and/or UAA URL from links {}".format(links))
 
         api_version = "v2"
-        if VersionInfo.parse(api_v3_version) >= MIN_V3_VERSION:
+        match = SEMVER_PATTERN.match(api_v3_version)
+        if not match:
+            raise ValueError(f"{api_v3_version} is not valid SemVer string")
+        parsed_version = (
+            int(match.group("major")),
+            int(match.group("minor")),
+            int(match.group("patch")),
+            match.group("prerelease") is None,
+        )
+        if parsed_version >= MIN_V3_VERSION:
             api_version = "v3"
         self.log.info("Discovered API `%s` and UAA URL `%s`", api_version, uaa_url)
         return api_version, uaa_url

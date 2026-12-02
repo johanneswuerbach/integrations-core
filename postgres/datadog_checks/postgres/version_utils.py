@@ -10,9 +10,41 @@ from dataclasses import dataclass
 from datadog_checks.base.log import get_check_logger
 
 SEMVER_PATTERN = re.compile(
-    r'^(?P<major>0|[1-9]\d*)\.(?P<minor>0|[1-9]\d*)\.(?P<patch>0|[1-9]\d*)'
-    r'(?:-(?P<prerelease>(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?'
-    r'(?:\+(?P<build>[0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$'
+    r"""
+    ^
+    (?P<major>0|[1-9]\d*)                                # 14
+    \.
+    (?P<minor>0|[1-9]\d*)                                # 5
+    \.
+    (?P<patch>0|[1-9]\d*)                                # 3
+    (?:
+        -
+        (?P<prerelease>
+            (?:
+                0
+                | [1-9]\d*                               # 1, 42
+                | \d*[a-zA-Z-][0-9a-zA-Z-]*              # alpha, beta, 0a, x-y
+            )
+            (?:
+                \.
+                (?:
+                    0
+                    | [1-9]\d*                           # 1, 42
+                    | \d*[a-zA-Z-][0-9a-zA-Z-]*          # alpha, beta, 0a, x-y
+                )
+            )*
+        )
+    )?
+    (?:
+        \+
+        (?P<build>
+            [0-9a-zA-Z-]+                                # 001, exp, 20130313144700
+            (?:\.[0-9a-zA-Z-]+)*                         # .sha, .5114f85
+        )
+    )?
+    $
+    """,
+    re.VERBOSE,
 )
 DEV_VERSION_PATTERN = re.compile(r'(\d+)([a-zA-Z]+)(\d+)')
 RDS_VERSION_PATTERN = re.compile(r'(\d+\.\d+)-rds\.(\d+)')
