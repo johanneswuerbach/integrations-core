@@ -31,11 +31,11 @@ from .utils import date_to_ts, get_next_url, join_url
 SEMVER_PATTERN = re.compile(
     r"""
     ^
-    (?P<major>0|[1-9]\d*)                                # 14
+    (?P<major>0|[1-9]\d*)
     \.
-    (?P<minor>0|[1-9]\d*)                                # 5
+    (?P<minor>0|[1-9]\d*)
     \.
-    (?P<patch>0|[1-9]\d*)                                # 3
+    (?P<patch>0|[1-9]\d*)
     (?:
         -
         (?P<prerelease>
