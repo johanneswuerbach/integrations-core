@@ -1,122 +1,33 @@
 # (C) Datadog, Inc. 2019-present
 # All rights reserved
 # Licensed under Simplified BSD License (see LICENSE)
-from __future__ import annotations
-
-import functools
 import re
-from dataclasses import dataclass
+
+from packaging.version import InvalidVersion, Version
 
 from datadog_checks.base.log import get_check_logger
 
-SEMVER_PATTERN = re.compile(
-    r"""
-    ^
-    (?P<major>0|[1-9]\d*)
-    \.
-    (?P<minor>0|[1-9]\d*)
-    \.
-    (?P<patch>0|[1-9]\d*)
-    (?:
-        -
-        (?P<prerelease>
-            (?:
-                0
-                | [1-9]\d*                               # 1, 42
-                | \d*[a-zA-Z-][0-9a-zA-Z-]*              # alpha, beta, 0a, x-y
-            )
-            (?:
-                \.
-                (?:
-                    0
-                    | [1-9]\d*                           # 1, 42
-                    | \d*[a-zA-Z-][0-9a-zA-Z-]*          # alpha, beta, 0a, x-y
-                )
-            )*
-        )
-    )?
-    (?:
-        \+
-        (?P<build>
-            [0-9a-zA-Z-]+                                # 001, exp, 20130313144700
-            (?:\.[0-9a-zA-Z-]+)*                         # .sha, .5114f85
-        )
-    )?
-    $
-    """,
-    re.VERBOSE,
-)
-DEV_VERSION_PATTERN = re.compile(r'(\d+)([a-zA-Z]+)(\d+)')
 RDS_VERSION_PATTERN = re.compile(r'(\d+\.\d+)-rds\.(\d+)')
 VERSION_SPLIT_PATTERN = re.compile(r'[ _]')
 
+PRE_RELEASE_NAMES = {'a': 'alpha', 'b': 'beta', 'rc': 'rc'}
 
-@functools.total_ordering
-@dataclass(frozen=True, eq=False)
-class VersionInfo:
-    major: int
-    minor: int = 0
-    patch: int = 0
-    prerelease: str | None = None
-    build: str | None = None
-
-    @classmethod
-    def parse(cls, version: str) -> VersionInfo:
-        match = SEMVER_PATTERN.match(version)
-        if not match:
-            raise ValueError(f'{version} is not valid SemVer string')
-        return cls(
-            int(match.group('major')),
-            int(match.group('minor')),
-            int(match.group('patch')),
-            match.group('prerelease'),
-            match.group('build'),
-        )
-
-    def _sort_key(self) -> tuple[int, int, int, int, tuple[tuple[int, int | str], ...]]:
-        if self.prerelease is None:
-            return (self.major, self.minor, self.patch, 1, ())
-        parts = tuple((0, int(part)) if part.isdigit() else (1, part) for part in self.prerelease.split('.'))
-        return (self.major, self.minor, self.patch, 0, parts)
-
-    def __eq__(self, other: object) -> bool:
-        if not isinstance(other, VersionInfo):
-            return NotImplemented
-        return self._sort_key() == other._sort_key()
-
-    def __lt__(self, other: object) -> bool:
-        if not isinstance(other, VersionInfo):
-            return NotImplemented
-        return self._sort_key() < other._sort_key()
-
-    def __hash__(self) -> int:
-        return hash(self._sort_key())
-
-    def __str__(self) -> str:
-        version = f'{self.major}.{self.minor}.{self.patch}'
-        if self.prerelease is not None:
-            version = f'{version}-{self.prerelease}'
-        if self.build is not None:
-            version = f'{version}+{self.build}'
-        return version
-
-
-V8_3 = VersionInfo.parse("8.3.0")
-V9 = VersionInfo.parse("9.0.0")
-V9_1 = VersionInfo.parse("9.1.0")
-V9_2 = VersionInfo.parse("9.2.0")
-V9_4 = VersionInfo.parse("9.4.0")
-V9_6 = VersionInfo.parse("9.6.0")
-V10 = VersionInfo.parse("10.0.0")
-V11 = VersionInfo.parse("11.0.0")
-V12 = VersionInfo.parse("12.0.0")
-V13 = VersionInfo.parse("13.0.0")
-V14 = VersionInfo.parse("14.0.0")
-V15 = VersionInfo.parse("15.0.0")
-V16 = VersionInfo.parse("16.0.0")
-V17 = VersionInfo.parse("17.0.0")
-V18 = VersionInfo.parse("18.0.0")
-V19 = VersionInfo.parse("19.0.0")
+V8_3 = Version("8.3.0")
+V9 = Version("9.0.0")
+V9_1 = Version("9.1.0")
+V9_2 = Version("9.2.0")
+V9_4 = Version("9.4.0")
+V9_6 = Version("9.6.0")
+V10 = Version("10.0.0")
+V11 = Version("11.0.0")
+V12 = Version("12.0.0")
+V13 = Version("13.0.0")
+V14 = Version("14.0.0")
+V15 = Version("15.0.0")
+V16 = Version("16.0.0")
+V17 = Version("17.0.0")
+V18 = Version("18.0.0")
+V19 = Version("19.0.0")
 
 
 class VersionUtils(object):
@@ -159,36 +70,16 @@ class VersionUtils(object):
 
     @staticmethod
     def parse_version(raw_version):
+        # Distributions and editions append a suffix, e.g. `16.2 (Debian 16.2-1.pgdg120+2)` or `12.3_TDE_1.0`.
+        version = VERSION_SPLIT_PATTERN.split(raw_version)[0]
+        # RDS changes the version format when the version switches to EOL.
+        # Example: 11.22-rds.20241121.
+        if match := RDS_VERSION_PATTERN.match(version):
+            version = '{}.{}'.format(*match.groups())
         try:
-            # Only works for MAJOR.MINOR.PATCH(-PRE_RELEASE)
-            return VersionInfo.parse(raw_version)
-        except ValueError:
-            pass
-        try:
-            # Version may be missing minor eg: 10.0 and it might have an edition suffix (e.g. 12.3_TDE_1.0)
-            version = VERSION_SPLIT_PATTERN.split(raw_version)[0].split('.')
-            version = [int(part) for part in version]
-            while len(version) < 3:
-                version.append(0)
-            return VersionInfo(*version)
-        except ValueError:
-            pass
-        try:
-            # Postgres might be in development, with format \d+[beta|rc]\d+
-            match = DEV_VERSION_PATTERN.match(raw_version)
-            if match:
-                version = list(match.groups())
-                return VersionInfo.parse('{}.0.0-{}.{}'.format(*version))
-            else:
-                raise ValueError('Unable to match development version')
-        except ValueError:
-            # RDS changes the version format when the version switches to EOL.
-            # Example: 11.22-rds.20241121.
-            match = RDS_VERSION_PATTERN.match(raw_version)
-            if match:
-                version = list(match.groups())
-                return VersionInfo.parse('{}.{}'.format(*version))
-        raise Exception("Cannot determine which version is {}".format(raw_version))
+            return Version(version)
+        except InvalidVersion:
+            raise Exception("Cannot determine which version is {}".format(raw_version)) from None
 
     @staticmethod
     def transform_version(raw_version, options=None):
@@ -200,10 +91,11 @@ class VersionUtils(object):
         transformed = {
             'version.major': str(version.major),
             'version.minor': str(version.minor),
-            'version.patch': str(version.patch),
+            'version.patch': str(version.micro),
             'version.raw': raw_version,
             'version.scheme': 'semver',
         }
-        if version.prerelease:
-            transformed['version.release'] = version.prerelease
+        if version.pre:
+            phase, number = version.pre
+            transformed['version.release'] = '{}.{}'.format(PRE_RELEASE_NAMES.get(phase, phase), number)
         return transformed

@@ -11,6 +11,7 @@ import mock
 import psycopg
 import pytest
 from dateutil import parser
+from packaging.version import Version
 from psycopg import ClientCursor
 
 from datadog_checks.base.utils.db.sql import compute_sql_signature
@@ -30,7 +31,7 @@ from datadog_checks.postgres.statements import (
     _row_key,
 )
 from datadog_checks.postgres.util import payload_pg_version
-from datadog_checks.postgres.version_utils import V12, VersionInfo
+from datadog_checks.postgres.version_utils import V12
 
 from .common import (
     DB_NAME,
@@ -200,7 +201,7 @@ def test_statement_samples_enabled_config(
 @pytest.mark.parametrize(
     "version,expected_payload_version",
     [
-        (VersionInfo(*[9, 6, 0]), "v9.6.0"),
+        (Version("9.6.0"), "v9.6.0"),
         (None, ""),
     ],
 )

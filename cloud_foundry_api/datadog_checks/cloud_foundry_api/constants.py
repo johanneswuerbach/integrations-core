@@ -1,6 +1,8 @@
 # (C) Datadog, Inc. 2020-present
 # All rights reserved
 # Licensed under a 3-clause BSD style license (see LICENSE)
+from packaging.version import Version
+
 SOURCE_TYPE_NAME = "Cloud Foundry"
 MAX_LOOKBACK_SECONDS = 600
 TOCKEN_EXPIRATION_BUFFER = 300
@@ -10,4 +12,4 @@ MAX_PAGE_SIZE_V3 = 5000
 MAX_PAGE_SIZE_V2 = 100
 DEFAULT_PAGE_SIZE = 100
 DEFAULT_EVENT_FILTER = ["audit.app.restage", "audit.app.update", "audit.app.create", "app.crash"]
-MIN_V3_VERSION = (3, 78, 0, True)
+MIN_V3_VERSION = Version("3.78.0")

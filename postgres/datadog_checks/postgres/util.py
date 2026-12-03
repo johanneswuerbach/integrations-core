@@ -360,7 +360,7 @@ def get_schema_field(descriptors):
 def payload_pg_version(version):
     if not version:
         return ""
-    return 'v{major}.{minor}.{patch}'.format(major=version.major, minor=version.minor, patch=version.patch)
+    return 'v{major}.{minor}.{patch}'.format(major=version.major, minor=version.minor, patch=version.micro)
 
 
 def get_list_chunks(lst, n):

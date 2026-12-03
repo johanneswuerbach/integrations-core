@@ -9,13 +9,13 @@ from itertools import groupby
 import mock
 import psycopg
 import pytest
+from packaging.version import Version
 from pytest import fail
 
 from datadog_checks.postgres import PostgreSql, util
 from datadog_checks.postgres.schemas import PostgresSchemaCollector
 from datadog_checks.postgres.statements import PostgresStatementMetrics
 from datadog_checks.postgres.statements_v2 import PostgresStatementMetricsV2
-from datadog_checks.postgres.version_utils import VersionInfo
 
 pytestmark = pytest.mark.unit
 
@@ -27,7 +27,7 @@ def test_get_instance_metrics_lt_92(integration_check, pg_instance):
     pg_instance['collect_database_size_metrics'] = False
     check = integration_check(pg_instance)
 
-    res = check.metrics_cache.get_instance_metrics(VersionInfo(9, 1, 0))
+    res = check.metrics_cache.get_instance_metrics(Version("9.1.0"))
     assert res['metrics'] == dict(util.COMMON_METRICS, **util.DBM_MIGRATED_METRICS)
 
 
@@ -38,7 +38,7 @@ def test_get_instance_metrics_92(integration_check, pg_instance):
     pg_instance['collect_database_size_metrics'] = False
     check = integration_check(pg_instance)
 
-    res = check.metrics_cache.get_instance_metrics(VersionInfo(9, 2, 0))
+    res = check.metrics_cache.get_instance_metrics(Version("9.2.0"))
     c_metrics = dict(util.COMMON_METRICS, **util.DBM_MIGRATED_METRICS)
     assert res['metrics'] == dict(c_metrics, **util.NEWER_92_METRICS)
 
@@ -50,7 +50,7 @@ def test_get_instance_metrics_state(integration_check, pg_instance):
     pg_instance['collect_database_size_metrics'] = False
     check = integration_check(pg_instance)
 
-    res = check.metrics_cache.get_instance_metrics(VersionInfo(9, 2, 0))
+    res = check.metrics_cache.get_instance_metrics(Version("9.2.0"))
     c_metrics = dict(util.COMMON_METRICS, **util.DBM_MIGRATED_METRICS)
     assert res['metrics'] == dict(c_metrics, **util.NEWER_92_METRICS)
 
@@ -70,7 +70,7 @@ def test_get_instance_metrics_database_size_metrics(integration_check, pg_instan
     expected.update(util.DBM_MIGRATED_METRICS)
     expected.update(util.NEWER_92_METRICS)
     expected.update(util.DATABASE_SIZE_METRICS)
-    res = check.metrics_cache.get_instance_metrics(VersionInfo(9, 2, 0))
+    res = check.metrics_cache.get_instance_metrics(Version("9.2.0"))
     assert res['metrics'] == expected
 
 
@@ -83,7 +83,7 @@ def test_get_instance_with_default(pg_instance, collect_default_database, integr
     if not collect_default_database:
         pg_instance['ignore_databases'] = ['postgres']
     check = integration_check(pg_instance)
-    check.version = VersionInfo(9, 2, 0)
+    check.version = Version("9.2.0")
     res = check.metrics_cache.get_instance_metrics(check.version)
     dbfilter = " AND psd.datname not ilike 'postgres'"
     if collect_default_database:
@@ -97,9 +97,10 @@ def test_get_instance_with_default(pg_instance, collect_default_database, integr
     [
         ('9.6.2', {'version.major': '9', 'version.minor': '6', 'version.patch': '2'}),
         ('10.0', {'version.major': '10', 'version.minor': '0', 'version.patch': '0'}),
+        ('9.5alpha1', {'version.major': '9', 'version.minor': '5', 'version.patch': '0', 'version.release': 'alpha.1'}),
         (
-            '11nightly3',
-            {'version.major': '11', 'version.minor': '0', 'version.patch': '0', 'version.release': 'nightly.3'},
+            '11beta3',
+            {'version.major': '11', 'version.minor': '0', 'version.patch': '0', 'version.release': 'beta.3'},
         ),
     ],
 )
@@ -502,7 +503,7 @@ def test_initialize_statement_metrics_replaces_registered_job(pg_instance):
     check = PostgreSql('postgres', {}, [pg_instance])
     assert isinstance(check._async_job_registry['query-metrics'], PostgresStatementMetrics)
 
-    check.version = VersionInfo(14, 0, 0)
+    check.version = Version("14.0.0")
     check._initialize_statement_metrics()
 
     assert isinstance(check.statement_metrics, PostgresStatementMetricsV2)
@@ -515,7 +516,7 @@ def test_initialize_statement_metrics_noop_without_dbm(pg_instance):
     pg_instance['dbm'] = False
 
     check = PostgreSql('postgres', {}, [pg_instance])
-    check.version = VersionInfo(14, 0, 0)
+    check.version = Version("14.0.0")
     check._initialize_statement_metrics()
 
     assert check.statement_metrics is None
@@ -547,7 +548,7 @@ def _autodiscovery_check(pg_instance, databases):
     """Build a check whose per-database connections record each `(dbname, query)` in `check.executed`."""
     pg_instance['reported_hostname'] = 'stubbed-host'
     check = PostgreSql('postgres', {}, [pg_instance])
-    check.version = VersionInfo(14, 0, 0)
+    check.version = Version("14.0.0")
     check.db = mock.MagicMock()
     check.db.return_value.__enter__.return_value.cursor.return_value.__enter__.return_value.fetchall.return_value = []
     check.autodiscovery = mock.MagicMock()
@@ -637,9 +638,9 @@ def test_autodiscovery_group_failure_does_not_skip_later_groups(pg_instance):
 @pytest.mark.parametrize(
     'version, sync_error_column',
     [
-        pytest.param(VersionInfo(15, 0, 0), 'sync_error_count', id='pg15'),
-        pytest.param(VersionInfo(18, 9, 0), 'sync_error_count', id='pg18'),
-        pytest.param(VersionInfo(19, 0, 0), 'sync_table_error_count', id='pg19'),
+        pytest.param(Version('15.0.0'), 'sync_error_count', id='pg15'),
+        pytest.param(Version('18.9.0'), 'sync_error_count', id='pg18'),
+        pytest.param(Version('19.0.0'), 'sync_table_error_count', id='pg19'),
     ],
 )
 def test_stat_subscription_stats_query_matches_server_version(pg_instance, version, sync_error_column):

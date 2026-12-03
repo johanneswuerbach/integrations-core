@@ -8,12 +8,12 @@ from typing import Optional
 
 import psycopg
 import pytest
+from packaging.version import Version
 
 from datadog_checks.dev import WaitFor, docker_run
 from datadog_checks.postgres import PostgreSql
 from datadog_checks.postgres.config import build_config
 from datadog_checks.postgres.metrics_cache import PostgresMetricsCache
-from datadog_checks.postgres.version_utils import VersionInfo
 
 from .common import (
     DB_NAME,
@@ -102,7 +102,7 @@ def skip_env(request):
 @pytest.fixture
 def check():
     c = PostgreSql('postgres', {}, [{'dbname': 'dbname', 'host': 'localhost', 'port': '5432', 'username': USER}])
-    c._version = VersionInfo(9, 2, 0)
+    c._version = Version("9.2.0")
     return c
 
 
