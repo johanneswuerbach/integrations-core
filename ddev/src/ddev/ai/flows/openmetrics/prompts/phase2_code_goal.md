@@ -35,9 +35,8 @@ Read `<integration_name>/datadog_checks/<integration_name>/check.py`. It must:
 1. Subclass `OpenMetricsBaseCheckV2`.
 2. Set `__NAMESPACE__` to exactly the metric prefix (no trailing dot).
 3. Set `DEFAULT_METRIC_LIMIT = 0`.
-4. Override `get_config_with_defaults()`, call `super()` so file mappings are retained, and force
-   `enable_health_service_check: false` in the effective config so the deprecated OpenMetrics
-   health service check cannot be enabled or emitted.
+4. Leave the inherited `enable_health_service_check` option alone. Fail if the check forces it
+   off or otherwise suppresses the `<prefix>.openmetrics.health` service check.
 5. Load the mapping files correctly for their count:
    - one endpoint uses conventional `metrics.yaml` with no `METRICS_MAP` or hand-built loader;
    - multiple endpoints declare every `metrics/<endpoint_name>.yaml` exactly once in an
@@ -50,7 +49,13 @@ Read `<integration_name>/datadog_checks/<integration_name>/check.py`. It must:
    database/HTTP example, an unused import, and a plausible-looking option nobody asked for all
    fail the same way, whether the worker wrote them or inherited them from a file that already
    existed. The worker was told the previous contents carry no weight, so "it was already there"
-   is not a defense.
+   is not a defense. The scaffold's `# This will be the prefix of every metric the integration
+   sends` comment above `__NAMESPACE__` is a known leftover; fail if it is still there.
+7. If `get_config_with_defaults()` is overridden, it must not let an instance option shadow a
+   list default the check sets. The base class merges only `rename_labels`; any other list the
+   check defaults (`exclude_labels`, `exclude_metrics`, `share_labels`, …) must be merged with
+   the instance's entries. It must also tolerate an option present with no value: fail on
+   `config.get(key, [])` fed into `list()` or iteration where `config.get(key) or []` is needed.
 
 A minimal check is the expected and correct outcome for one endpoint. For multiple endpoints,
 the declarative `METRICS_MAP` tuple and imports are required and are not unnecessary complexity. Anything beyond that
@@ -64,6 +69,12 @@ genuinely unbounded / non-grouping (`request_id`, `trace_id`, a unique numeric `
 must handle it via `rename_labels` / `exclude_labels` in `get_default_config`. Fail if such a
 label is left unhandled — a reserved key passed through unrenamed is always a fail. Labels that
 need none of this are fine; do not demand cleanup that isn't warranted.
+
+The reverse also fails: `rename_labels` and `exclude_labels` apply to every family on the
+endpoint, so for each rename or exclusion, check every family whose `label_keys` carry that
+label. Fail if the new name is wrong for any of them (for example `version` renamed to
+`resource_version` everywhere when `go_info` also carries `version` as the Go version), naming
+the family and the label.
 
 ## `spec.yaml`
 

@@ -62,11 +62,11 @@ configuration example.
 
    Import `OpenMetricsBaseCheckV2` from `datadog_checks.base`, subclass it, set
    `__NAMESPACE__` to the metric prefix from the handoff (exactly, no trailing dot), and set
-   `DEFAULT_METRIC_LIMIT = 0`. Override `get_config_with_defaults()`, call `super()` to preserve
-   file-based metric mappings and other defaults, and force `enable_health_service_check` to
-   `False` in the returned config so the deprecated OpenMetrics health service check cannot be
-   enabled or emitted. Leave behind no methods, examples, commented-out blocks, or imports that
-   this check does not need, whatever put them there.
+   `DEFAULT_METRIC_LIMIT = 0`. Leave the inherited `enable_health_service_check` option and its
+   `<prefix>.openmetrics.health` service check as the base class provides them. Leave behind no
+   methods, examples, commented-out blocks, or imports that this check does not need, whatever
+   put them there. That includes the scaffold's `# This will be the prefix of every metric the
+   integration sends` comment above `__NAMESPACE__`.
 
    Then wire the mappings according to their count:
 
@@ -81,13 +81,21 @@ configuration example.
      the scraper. Use a predicate only when an actual config option conditionally enables a
      mapping; endpoint files required for every instance are unconditional.
 
-   The required `get_config_with_defaults()` override must call
-   `super().get_config_with_defaults(config)` so the file mappings are preserved. Keep all
-   other code minimal unless the mapping-and-metadata handoff, the combined metric set, or an
-   endpoint's labels justify more. Add `get_default_config()` for declarative scraper options
-   such as `rename_labels`, `share_labels`, `raw_metric_prefix`, or `exclude_labels`. Add a
-   custom scraper only for per-sample transformations configuration cannot express, and a
+   Keep all other code minimal unless the mapping-and-metadata handoff, the combined metric set,
+   or an endpoint's labels justify more. Add `get_default_config()` for declarative scraper
+   options such as `rename_labels`, `share_labels`, `raw_metric_prefix`, or `exclude_labels`.
+   Add a custom scraper only for per-sample transformations configuration cannot express, and a
    custom `check()` only for a separate probe the base scrape cannot perform.
+
+   Override `get_config_with_defaults()` only when a product requirement or a default needs it,
+   and always call `super().get_config_with_defaults(config)` first so the file mappings are
+   preserved. The base class merges only `rename_labels` from the instance into the check's
+   defaults; every other option the instance sets replaces the check's value outright. When
+   the check sets a list default (`exclude_labels`, `exclude_metrics`, `share_labels`, …),
+   merge the instance's entries with the check's instead of letting them shadow it, or a user
+   who sets that option silently loses the check's entries. An option can also be present with
+   no value (`exclude_metrics:` left empty), so read optional lists as `config.get(key) or []`,
+   never `config.get(key, [])`.
 
    **Do not forget label hygiene** — it is the usual reason to add `get_default_config`, and
    it is easy to skip. Re-check the `label_keys` in every inspection catalog and, via
@@ -97,6 +105,13 @@ configuration example.
    exclude genuinely unbounded or non-grouping labels (`request_id`, `trace_id`, a unique
    numeric `id`). This is situational — many integrations need none of it — but when a label
    the catalog exposes calls for it, applying it is mandatory.
+
+   `rename_labels` and `exclude_labels` apply to **every** family on the endpoint, not just the
+   one that prompted the change. Before renaming or excluding a label, list every family whose
+   `label_keys` carry it and check the new name is right for all of them. When the same label
+   means different things in different families (for example `version` as a resource API
+   version on one family and the Go version on `go_info`), scope the change to the families it
+   fits with a custom scraper, or pick a name that holds for every family.
 
 2. **`spec.yaml`** — write `assets/configuration/spec.yaml` as a metrics-only spec using both
    mandatory shared templates: `init_config/openmetrics` nested under `init_config`, and
