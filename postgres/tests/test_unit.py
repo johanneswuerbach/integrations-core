@@ -102,6 +102,10 @@ def test_get_instance_with_default(pg_instance, collect_default_database, integr
             '11beta3',
             {'version.major': '11', 'version.minor': '0', 'version.patch': '0', 'version.release': 'beta.3'},
         ),
+        (
+            '11nightly3',
+            {'version.major': '11', 'version.minor': '0', 'version.patch': '0', 'version.release': 'nightly.3'},
+        ),
     ],
 )
 def test_version_metadata(check, test_case, params):

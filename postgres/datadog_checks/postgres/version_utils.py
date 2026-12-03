@@ -9,6 +9,7 @@ from datadog_checks.base.log import get_check_logger
 
 RDS_VERSION_PATTERN = re.compile(r'(\d+\.\d+)-rds\.(\d+)')
 VERSION_SPLIT_PATTERN = re.compile(r'[ _]')
+DEV_VERSION_PATTERN = re.compile(r'(\d+)([a-zA-Z]+)(\d+)')
 
 PRE_RELEASE_NAMES = {'a': 'alpha', 'b': 'beta', 'rc': 'rc'}
 
@@ -79,6 +80,9 @@ class VersionUtils(object):
         try:
             return Version(version)
         except InvalidVersion:
+            # Development builds may use labels PEP 440 does not know, e.g. `11nightly3`.
+            if match := DEV_VERSION_PATTERN.match(version):
+                return Version('{}.0.0.dev{}+{}'.format(match.group(1), match.group(3), match.group(2)))
             raise Exception("Cannot determine which version is {}".format(raw_version)) from None
 
     @staticmethod
@@ -98,4 +102,6 @@ class VersionUtils(object):
         if version.pre:
             phase, number = version.pre
             transformed['version.release'] = '{}.{}'.format(PRE_RELEASE_NAMES.get(phase, phase), number)
+        elif version.dev is not None:
+            transformed['version.release'] = '{}.{}'.format(version.local, version.dev)
         return transformed

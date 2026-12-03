@@ -38,6 +38,11 @@ def test_parse_version():
     version = VersionUtils.parse_version('11rc1')
     assert version == Version('11.0.0rc1')
 
+    # Test #nightly# style versions
+    nightly11 = VersionUtils.parse_version('11nightly3')
+    assert nightly11 > Version('10.0.0')
+    assert nightly11 < Version('11.0.0')
+
     v12_3_tde = VersionUtils.parse_version('12.3_TDE_1.0')
     assert v12_3_tde == Version('12.3')
 
