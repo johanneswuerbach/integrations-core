@@ -331,13 +331,16 @@ def make_api_info(version):
 
 @mock.patch.object(CloudFoundryApiCheck, "get_orgs", return_value={})
 @mock.patch.object(CloudFoundryApiCheck, "get_spaces", return_value={})
-@pytest.mark.parametrize('version,expected_api_version', [
-    ("3.60.0", "v2"),
-    ("3.78.0", "v3"),
-    ("3.78", "v3"),
-    ("3.78.0-rc1", "v2"),
-    ("3.79.0-beta", "v3"),
-])
+@pytest.mark.parametrize(
+    'version,expected_api_version',
+    [
+        ("3.60.0", "v2"),
+        ("3.78.0", "v3"),
+        ("3.78", "v3"),
+        ("3.78.0-rc1", "v2"),
+        ("3.79.0-beta", "v3"),
+    ],
+)
 def test_discover_api(_, __, instance, version, expected_api_version):
     # Mock for creating the instance only
     with mock.patch.object(CloudFoundryApiCheck, "discover_api", return_value=("v3", "uaa_url")):

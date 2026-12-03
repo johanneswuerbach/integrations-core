@@ -205,4 +205,3 @@ def event_v3():
     """
     with open(os.path.join(HERE, 'fixtures', 'event_v3.json')) as f:
         return json.loads(f.read())
-
